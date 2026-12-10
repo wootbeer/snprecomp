@@ -6,6 +6,11 @@
 - About on the launcher: the version, the credits, and a link to the author's
   GitHub page.
 
+### Changed
+- README: the feature list covers the newer features (Second Player, Roll
+  buttons, Restart, portable mode, command line), and the credits name the
+  menus' font.
+
 ### Fixed
 - Linux: after Restart, the game showed up as "exe" instead of SnPRecompiled
   in task managers and `pkill`.

@@ -65,7 +65,6 @@ namespace snp::config {
         SmoothAiming,
         InfiniteHealth,
         InfiniteTime,
-        InfiniteContinues,
         MaxScore,
         Invincible,
         InfiniteAirJumps,

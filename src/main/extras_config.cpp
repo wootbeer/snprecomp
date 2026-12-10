@@ -291,7 +291,6 @@ bool snp::config::get_option(Option option) {
         case Option::SmoothAiming: return get_bool(enhancements_id, "smooth_aiming");
         case Option::InfiniteHealth: return get_bool(cheats_id, "infinite_health");
         case Option::InfiniteTime: return get_bool(cheats_id, "infinite_time");
-        case Option::InfiniteContinues: return get_bool(cheats_id, "infinite_continues");
         case Option::MaxScore: return get_bool(cheats_id, "max_score");
         case Option::Invincible: return get_bool(cheats_id, "invincible");
         case Option::InfiniteAirJumps: return get_bool(cheats_id, "infinite_air_jumps");

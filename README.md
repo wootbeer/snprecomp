@@ -20,6 +20,10 @@ included.** You need your own dump of the game to build or play this.
 - Analog Aim for smoother aiming with a stick.
 - Smooth Aiming: the reticle moves at your display's framerate.
 - Twin-stick controller layout by default, fully remappable, and keyboard.
+  Extra mouse and controller buttons can be bound, and Roll buttons roll with
+  one press instead of a double tap (handy on a light gun with pedals).
+- A second controller for the game's own 2-player mode (one player moves, the
+  other aims and shoots), or for mods like the co-op mod.
 - Plays the Japanese ROM or an English translation of it.
 - Texture packs: RT64 packs and Rice packs made for emulators.
 - CRT, Scanlines and LCD screen filters, and bloom.
@@ -27,6 +31,10 @@ included.** You need your own dump of the game to build or play this.
 - Separate Music and Sound Effects volume.
 - Unlocks and cheats in the settings, no codes needed.
 - Add to Steam from the launcher, with artwork.
+- Portable: settings, saves and mods stay in the game's folder.
+- Command line options to start straight into the game, load a ROM or change
+  any setting (see Command line).
+- Restart from the menu, handy after changing mods.
 - Android: plays with a controller or a handheld's own controls, and touch
   controls (experimental): touch to aim and shoot, and on-screen buttons.
 
@@ -192,6 +200,8 @@ Android.
 - [spimdisasm and rabbitizer](https://github.com/Decompollaborate) for finding
   function boundaries, and [n64sym](https://github.com/shygoo/n64sym) by shygoo
   for identifying the N64 SDK's functions
+- The menus use [Exo 2](https://github.com/googlefonts/Exo-2.0) (SIL Open Font
+  License 1.1)
 - The app icon's 罪 is drawn with [Dela Gothic One](https://github.com/syakuzen/DelaGothic)
   (SIL Open Font License 1.1)
 
