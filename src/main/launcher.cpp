@@ -1,7 +1,7 @@
 // The launcher menu: Load ROM (or Change ROM) takes a Japanese or translated
 // ROM, with a Start Game option for each one loaded (src/main/main.cpp's
-// supported_games), plus Settings, Add to Steam (src/main/steam_shortcut.cpp)
-// and Exit.
+// supported_games), plus Settings, Add to Steam (src/main/steam_shortcut.cpp),
+// About (src/main/about.cpp) and Exit.
 #include <atomic>
 #include <mutex>
 #include <optional>
@@ -14,6 +14,7 @@
 #include "base/ui_launcher.h"
 #include "elements/ui_label.h"
 #include "util/file.h"
+#include "snp_about.h"
 #include "snp_steam.h"
 
 #include "librecomp/game.hpp"
@@ -230,6 +231,7 @@ namespace {
 #if !defined(__ANDROID__)
         options->add_option("Add to Steam", on_add_to_steam);
 #endif
+        options->add_option("About", snp::open_about);
         options->add_exit_option();
 
         // The title and the options under it, centred together in the window
@@ -237,9 +239,9 @@ namespace {
         // no wider than their longest name.
         constexpr float title_height = 7.5f, gap = 6.0f, row_height = 7.05f;
 #if defined(__ANDROID__)
-        size_t rows = loaded.size() + 3; // starts, Load/Change ROM, Settings, Exit
+        size_t rows = loaded.size() + 4; // starts, Load/Change ROM, Settings, About, Exit
 #else
-        size_t rows = loaded.size() + 4; // starts, Load/Change ROM, Settings, Add to Steam, Exit
+        size_t rows = loaded.size() + 5; // starts, Load/Change ROM, Settings, Add to Steam, About, Exit
 #endif
         float block = title_height + gap + row_height * rows;
         float top = 50.0f - block / 2.0f;

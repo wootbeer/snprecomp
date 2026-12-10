@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+- About on the launcher: the version, the credits, and a link to the author's
+  GitHub page.
+
 ### Fixed
 - Linux: after Restart, the game showed up as "exe" instead of SnPRecompiled
   in task managers and `pkill`.
