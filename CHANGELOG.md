@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.2.13 Beta] - 2026-12-11
 
 ### Added
 - About on the launcher: the version, the credits, and a link to the author's
