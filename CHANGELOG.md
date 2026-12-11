@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+- Windows: with DS4Windows running (and HidHide not hiding the real
+  controller), a PS4 or PS5 controller could close the game on launch. While
+  DS4Windows runs, SDL's own PlayStation drivers are now off and the controller
+  comes through DS4Windows.
+
 ## [0.2.13 Beta] - 2026-12-11
 
 ### Added

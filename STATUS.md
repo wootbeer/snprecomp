@@ -825,3 +825,15 @@ clamped, bools on/off; saved like a menu change, graphics through its apply/save
 options are listed in a message box. Windows release builds attach to the parent console for
 printing. Tested headless: settings saved, bad names and values reported, `--rom` loaded the ROM
 and went straight into the intro. Controls bindings and mods aren't settable this way.
+
+## Round 14: DS4Windows
+
+Reported in another N64Recomp port (trwrecomp): on Windows, with DS4Windows running and HidHide
+not hiding the real controller, SDL saw the PS4/PS5 controller twice plus DS4Windows' virtual
+Xbox 360 one, and its HIDAPI PlayStation driver opening the controller DS4Windows holds closed
+the game on launch; SDL_JOYSTICK_HIDAPI_PS4=0 and SDL_JOYSTICK_HIDAPI_PS5=0 fixed it. Here,
+`avoid_ds4windows_conflict()` (src/main/main.cpp, before SDL_Init in create_gfx) checks for a
+running DS4Windows.exe (CreateToolhelp32Snapshot) and then sets those two hints to 0; the
+environment variables still override them. Not reproduced here (no Windows); the Windows code
+compiles with MinGW's headers. The same port's other fix, stdout and stderr freopen'd to one log
+file overwriting each other, doesn't apply: this game only freopens to the console.
