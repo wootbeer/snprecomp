@@ -24,7 +24,7 @@ namespace {
         "RT64, the renderer, by Dario and contributors",
         "RecompFrontend, the launcher and menus, by the N64Recomp contributors",
         "The English translation by Zoinkity",
-        "Mouse Injector's Sin and Punishment driver by Carnivorous, which found the reticle",
+        "Mouse Injector's Sin and Punishment driver by Carnivorous",
         "CRT filter after Timothy Lottes, LCD filter after Gigaherz",
         "Rice texture pack hashing after RT64, GlideN64 and Rice Video",
         "spimdisasm, rabbitizer and n64sym, for finding the game's functions",
@@ -86,7 +86,7 @@ namespace {
 
         Label* title = about_context.create_element<Label>(content, "Sin and Punishment Recompiled", LabelStyle::Large);
         title->set_margin(24, Unit::Dp);
-        title->set_margin_bottom(4, Unit::Dp);
+        title->set_margin_bottom(10, Unit::Dp);
 
         Label* byline = about_context.create_element<Label>(content,
             "Version " + recomp::get_project_version().to_string() + "  ·  by wootbeer", LabelStyle::Normal);
@@ -126,8 +126,9 @@ namespace {
         controls->set_border_top_width(theme::border::width, Unit::Dp);
         controls->set_border_top_color(theme::color::BorderSoft);
 
-        Button* github = about_context.create_element<Button>(controls, "wootbeer on GitHub", ButtonStyle::Secondary);
+        Button* github = about_context.create_element<Button>(controls, "GitHub page", ButtonStyle::Secondary);
         github->set_min_width(185.0f, Unit::Dp);
+        github->set_white_space(WhiteSpace::Nowrap);
         github->add_pressed_callback([] { SDL_OpenURL(author_url); });
 
         close_button = about_context.create_element<Button>(controls, "Close", ButtonStyle::Tertiary);
