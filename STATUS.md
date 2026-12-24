@@ -837,3 +837,27 @@ running DS4Windows.exe (CreateToolhelp32Snapshot) and then sets those two hints 
 environment variables still override them. Not reproduced here (no Windows); the Windows code
 compiles with MinGW's headers. The same port's other fix, stdout and stderr freopen'd to one log
 file overwriting each other, doesn't apply: this game only freopens to the console.
+
+## Round 15: .rtz texture packs; split Rice textures
+
+RT64 packs never loaded. recompui has the code (`enable_texture_pack` and the rest) and the Mods
+tab's installer accepts .rtz, but the project has to register the format with librecomp, and
+didn't: the log said "Skipping non-mod" and the Mods tab stayed empty. src/main/main.cpp's
+`register_texture_pack_type()` now registers the content type (rt64.json, toggled at runtime) and
+the rtz container (no mod.json needed), before `recomp::start`. An .nrm with an rt64.json gets its
+textures too.
+
+A pack without a mod.json is named after its file. The runtime used `stem().string()` for that,
+which on Windows throws for characters outside the system's code page, and would have stopped the
+game at launch: lib-patches/N64ModernRuntime/0003 uses UTF-8, as the installer does, there and for
+the mod's settings file. (Not run on Windows; a Japanese file name works on Linux.)
+
+Rice packs (lib-patches/rt64/0020, after trwrecomp's 0024): `_rgb.png` and `_a.png` have the same
+key, so either was picked. Now a whole picture is used first, then `_rgb` with `_a`'s brightness as
+its transparency (opaque if there's none or its size differs); `_a` alone is ignored. The two are
+only paired within a folder, so that two packs aren't mixed.
+
+Tested headless with made-up packs of flat colours on the title screen, with the hashes and Rice
+keys read by a gdb breakpoint on `RT64::TextureCache::queueGPUUploadTMEM`, old and new build on the
+same files: listed, replaced, off and on and reordered in game, over a Rice pack's same textures,
+whole before split, transparency on PUSH START. Not tested: Install Mods' file picker, Android.

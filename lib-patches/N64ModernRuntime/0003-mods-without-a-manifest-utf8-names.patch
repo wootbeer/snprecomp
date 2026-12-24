@@ -1,0 +1,34 @@
+--- a/librecomp/src/config.cpp
++++ b/librecomp/src/config.cpp
+@@ -403,7 +403,7 @@
+ }
+ 
+ bool Config::save_config_json(nlohmann::json config_json) const {
+-    std::filesystem::path file_path = get_path_to_config(is_mod_config) / config_file_name;
++    std::filesystem::path file_path = get_path_to_config(is_mod_config) / std::u8string(config_file_name.begin(), config_file_name.end()); // a mod's ID can be any UTF-8
+ 
+     bool result = save_json_with_backups(file_path, config_json);
+     if (save_callback) {
+@@ -509,7 +509,7 @@
+ }
+ 
+ bool Config::load_config(std::function<bool(nlohmann::json &)> validate_callback) {
+-    std::filesystem::path file_path = get_path_to_config(is_mod_config) / config_file_name;
++    std::filesystem::path file_path = get_path_to_config(is_mod_config) / std::u8string(config_file_name.begin(), config_file_name.end()); // a mod's ID can be any UTF-8
+     nlohmann::json config_json{};
+ 
+     if (!read_json_with_backups(file_path, config_json)) {
+--- a/librecomp/src/mod_manifest.cpp
++++ b/librecomp/src/mod_manifest.cpp
+@@ -871,7 +871,10 @@
+                     manifest.mod_game_ids.emplace_back(key);
+                 }
+ 
+-                manifest.mod_id = manifest.mod_root_path.stem().string();
++                // UTF-8, as the mod installer names it. On Windows, string() throws for a file name
++                // with characters outside the system's code page.
++                const std::u8string file_stem = manifest.mod_root_path.stem().u8string();
++                manifest.mod_id = std::string(file_stem.begin(), file_stem.end());
+                 manifest.display_name = manifest.mod_id;
+                 manifest.description.clear();
+                 manifest.short_description.clear();

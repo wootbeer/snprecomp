@@ -291,7 +291,7 @@ index 0000000..43652d5
 +    bool hasRiceTextureDirectories();
 +};
 diff --git a/src/render/rt64_texture_cache.cpp b/src/render/rt64_texture_cache.cpp
-index 0848f3e..3bfe188 100644
+index 0848f3e..34f5b46 100644
 --- a/src/render/rt64_texture_cache.cpp
 +++ b/src/render/rt64_texture_cache.cpp
 @@ -14,6 +14,7 @@
@@ -302,13 +302,45 @@ index 0848f3e..3bfe188 100644
  #include "common/rt64_thread.h"
  #include "common/rt64_tmem_hasher.h"
  #include "hle/rt64_workload_queue.h"
-@@ -29,6 +30,25 @@ namespace RT64 {
+@@ -29,6 +30,57 @@ namespace RT64 {
      static const uint32_t TextureDataPitchAlignment = 256;
      static const uint32_t TextureDataPlacementAlignment = 512;
  
 +    static std::mutex riceTextureDirectoriesMutex;
 +    static std::vector<std::filesystem::path> riceTextureDirectories;
 +    static std::atomic<bool> riceTextureDirectoriesSet { false };
++
++    // A Rice texture split in two PNGs ("_rgb.png" and its transparency, "_a.png"), loaded as one file: the
++    // magic number, the size of the first PNG, then both.
++    static const uint32_t RicePairMagic = 0x32504952; // "RIP2"
++    static const size_t RicePairHeaderSize = sizeof(uint32_t) * 2;
++
++    struct FileSystemRice : FileSystemDirectory {
++        std::unordered_map<std::string, std::string> alphaPaths; // The "_a.png" of each "_rgb.png" that has one.
++
++        FileSystemRice(const std::filesystem::path &directoryPath) : FileSystemDirectory(directoryPath) { }
++
++        size_t getSize(const std::string &path) const override {
++            const size_t size = FileSystemDirectory::getSize(path);
++            auto it = alphaPaths.find(path);
++            const size_t alphaSize = (it != alphaPaths.end()) ? FileSystemDirectory::getSize(it->second) : 0;
++            return ((size > 0) && (alphaSize > 0)) ? (RicePairHeaderSize + size + alphaSize) : size;
++        }
++
++        bool load(const std::string &path, uint8_t *fileData, size_t fileDataMaxByteCount) const override {
++            auto it = alphaPaths.find(path);
++            const size_t size = (it != alphaPaths.end()) ? FileSystemDirectory::getSize(path) : 0;
++            if ((size == 0) || (fileDataMaxByteCount <= (RicePairHeaderSize + size))) {
++                return FileSystemDirectory::load(path, fileData, fileDataMaxByteCount);
++            }
++
++            const uint32_t header[2] = { RicePairMagic, uint32_t(size) };
++            memcpy(fileData, header, sizeof(header));
++            const size_t alphaOffset = RicePairHeaderSize + size;
++            return FileSystemDirectory::load(path, fileData + RicePairHeaderSize, size) &&
++                FileSystemDirectory::load(it->second, fileData + alphaOffset, fileDataMaxByteCount - alphaOffset);
++        }
++    };
 +
 +    void setRiceTextureDirectories(const std::vector<std::filesystem::path> &directories) {
 +        std::unique_lock lock(riceTextureDirectoriesMutex);
@@ -328,7 +360,7 @@ index 0848f3e..3bfe188 100644
      ReplacementMap::ReplacementMap() {
          // Empty constructor.
      }
-@@ -59,6 +79,9 @@ namespace RT64 {
+@@ -59,6 +111,9 @@ namespace RT64 {
          replacementDirectories.clear();
          resolvedHashVersions.clear();
          fileSystemStreamResolvedPaths.clear();
@@ -338,7 +370,43 @@ index 0848f3e..3bfe188 100644
  
          usedTexturePoolSize = 0;
          cachedTexturePoolSize = 0;
-@@ -1112,6 +1135,12 @@ namespace RT64 {
+@@ -951,6 +1006,35 @@ namespace RT64 {
+ 
+             break;
+         }
++        case RicePairMagic: {
++            const size_t colorSize = *reinterpret_cast<const uint32_t *>(fileBytes.data() + sizeof(uint32_t));
++            const uint8_t *colorBytes = fileBytes.data() + RicePairHeaderSize;
++            if (fileBytes.size() <= (RicePairHeaderSize + colorSize)) {
++                break;
++            }
++
++            int width, height, alphaWidth, alphaHeight;
++            const size_t alphaSize = fileBytes.size() - RicePairHeaderSize - colorSize;
++            stbi_uc *data = stbi_load_from_memory(colorBytes, int(colorSize), &width, &height, nullptr, 4);
++            stbi_uc *alpha = stbi_load_from_memory(colorBytes + colorSize, int(alphaSize), &alphaWidth, &alphaHeight, nullptr, 4);
++            if (data != nullptr) {
++                // The transparency is the second picture's brightness (it's grey). Left out if the sizes differ.
++                if ((alpha != nullptr) && (width == alphaWidth) && (height == alphaHeight)) {
++                    for (size_t i = 0; i < (size_t(width) * size_t(height)); i++) {
++                        data[i * 4 + 3] = alpha[i * 4];
++                    }
++                }
++
++                const uint32_t rowPitch = uint32_t(width) * 4;
++                const size_t byteCount = size_t(height) * rowPitch;
++                TextureCache::setRGBA32(replacementTexture, device, commandList, data, byteCount, uint32_t(width), uint32_t(height), rowPitch, dstUploadResource, resourcePool, uploadResourcePoolMutex);
++                loadedTexture = true;
++            }
++
++            stbi_image_free(data);
++            stbi_image_free(alpha);
++            break;
++        }
+         default:
+             // Unknown format.
+             break;
+@@ -1112,6 +1196,12 @@ namespace RT64 {
                          beforeDecodeBarriers.emplace_back(dstTexture->texture.get(), RenderTextureLayout::GENERAL);
                      }
  
@@ -351,7 +419,7 @@ index 0848f3e..3bfe188 100644
                      addResolvedPaths(upload.hash, upload.width, upload.height, upload.tlut, upload.loadTile, upload.bytesTMEM, upload.decodeTMEM, resolvedPathQueueCopy);
                  }
  
-@@ -1258,7 +1287,7 @@ namespace RT64 {
+@@ -1258,7 +1348,7 @@ namespace RT64 {
          }
      }
  
@@ -360,7 +428,7 @@ index 0848f3e..3bfe188 100644
          assert(!decodeTMEM || ((width > 0) && (height > 0)));
  
          TextureUpload newUpload;
-@@ -1270,6 +1299,7 @@ namespace RT64 {
+@@ -1270,6 +1360,7 @@ namespace RT64 {
          newUpload.loadTile = loadTile;
          newUpload.bytesTMEM = (bytes != nullptr) ? std::vector<uint8_t>(bytes, bytes + bytesCount) : std::vector<uint8_t>();
          newUpload.decodeTMEM = decodeTMEM;
@@ -368,7 +436,7 @@ index 0848f3e..3bfe188 100644
  
          {
              std::unique_lock queueLock(uploadQueueMutex);
-@@ -1407,6 +1437,16 @@ namespace RT64 {
+@@ -1407,6 +1498,16 @@ namespace RT64 {
      }
  
      void TextureCache::clearReplacementDirectories() {
@@ -385,7 +453,7 @@ index 0848f3e..3bfe188 100644
          // Wait for the streaming threads to be finished.
          waitForAllStreamThreads(true);
  
-@@ -1436,6 +1476,30 @@ namespace RT64 {
+@@ -1436,6 +1537,30 @@ namespace RT64 {
          textureMap.replacementMap.clear(textureMap.evictedTextures);
      }
  
@@ -416,7 +484,7 @@ index 0848f3e..3bfe188 100644
      void TextureCache::reloadReplacements(bool clearQueue, uint64_t exclusiveDbHash) {
          // Queue all currently loaded hashes to detect replacements with.
          {
-@@ -1460,7 +1524,7 @@ namespace RT64 {
+@@ -1460,7 +1585,7 @@ namespace RT64 {
      }
      
      bool TextureCache::loadReplacementDirectories(const std::vector<ReplacementDirectory> &replacementDirectories) {
@@ -425,7 +493,7 @@ index 0848f3e..3bfe188 100644
  
          std::unique_lock lock(textureMapMutex);
          textureMap.replacementMap.replacementDirectories = replacementDirectories;
-@@ -1469,6 +1533,44 @@ namespace RT64 {
+@@ -1469,6 +1594,64 @@ namespace RT64 {
          std::vector<std::unordered_map<uint64_t, ReplacementResolvedPath>> fileSystemResolvedPaths;
          std::vector<uint32_t> fileSystemHashVersions;
          std::vector<std::unordered_set<std::string>> fileSystemStreamSets;
@@ -439,19 +507,39 @@ index 0848f3e..3bfe188 100644
 +                continue;
 +            }
 +
-+            std::unique_ptr<FileSystem> fileSystem = FileSystemDirectory::create(riceDirectory);
-+            if (fileSystem == nullptr) {
-+                fprintf(stderr, "Failed to load Rice texture directory.\n");
-+                continue;
-+            }
++            std::unique_ptr<FileSystemRice> fileSystem = std::make_unique<FileSystemRice>(riceDirectory);
 +
 +            std::unordered_map<std::string, std::string> riceKeys;
++            std::unordered_map<std::string, std::string> riceColorKeys; // "_rgb" files, without their transparency.
++            std::unordered_map<std::string, std::string> riceAlphaPaths; // "_a" files, only that, by folder and key.
 +            for (const std::string &relativePath : *fileSystem) {
 +                const std::filesystem::path relativePathFs = std::filesystem::u8path(relativePath);
 +                const std::string fileExtension = ReplacementDatabase::toLower(relativePathFs.extension().u8string());
 +                std::string riceKey;
 +                if (ReplacementDatabase::isExtensionKnown(fileExtension) && RiceHash::keyFromFileName(relativePathFs.filename().u8string(), riceKey)) {
-+                    riceKeys.emplace(riceKey, FileSystem::toForwardSlashes(relativePath));
++                    const std::string stem = ReplacementDatabase::toLower(relativePathFs.stem().u8string());
++                    const std::string kind = stem.substr(stem.find_last_of('_') + 1);
++                    const std::string path = FileSystem::toForwardSlashes(relativePath);
++                    if (kind == "a") {
++                        if (fileExtension == ".png") {
++                            riceAlphaPaths.emplace(relativePathFs.parent_path().u8string() + "/" + riceKey, path);
++                        }
++                    }
++                    else {
++                        ((kind == "rgb") ? riceColorKeys : riceKeys).emplace(riceKey, path);
++                    }
++                }
++            }
++
++            // A whole picture is used before one in two files. The two are only paired within a folder, so that
++            // packs don't mix.
++            for (const auto &it : riceColorKeys) {
++                if (riceKeys.emplace(it.first, it.second).second) {
++                    const std::filesystem::path colorPath = std::filesystem::u8path(it.second);
++                    auto alphaIt = riceAlphaPaths.find(colorPath.parent_path().u8string() + "/" + it.first);
++                    if ((alphaIt != riceAlphaPaths.end()) && (ReplacementDatabase::toLower(colorPath.extension().u8string()) == ".png")) {
++                        fileSystem->alphaPaths.emplace(it.second, alphaIt->second);
++                    }
 +                }
 +            }
 +
@@ -470,7 +558,7 @@ index 0848f3e..3bfe188 100644
          for (const ReplacementDirectory &replacementDirectory : replacementDirectories) {
              if (std::filesystem::is_regular_file(replacementDirectory.dirOrZipPath)) {
                  std::unique_ptr<FileSystem> fileSystem = FileSystemZip::create(replacementDirectory.dirOrZipPath, replacementDirectory.zipBasePath);
-@@ -1481,6 +1583,7 @@ namespace RT64 {
+@@ -1481,6 +1664,7 @@ namespace RT64 {
                  fileSystemResolvedPaths.emplace_back();
                  fileSystemHashVersions.emplace_back();
                  fileSystemStreamSets.emplace_back();
@@ -478,7 +566,7 @@ index 0848f3e..3bfe188 100644
              }
              else if (std::filesystem::is_directory(replacementDirectory.dirOrZipPath)) {
                  std::unique_ptr<FileSystem> fileSystem = FileSystemDirectory::create(replacementDirectory.dirOrZipPath);
-@@ -1490,11 +1593,12 @@ namespace RT64 {
+@@ -1490,11 +1674,12 @@ namespace RT64 {
                  }
  
                  // Only enable that file system is a directory if it's only one directory.
@@ -492,7 +580,7 @@ index 0848f3e..3bfe188 100644
              }
              else {
                  fprintf(stderr, "Failed to identify what type of filesystem the path is.\n");
-@@ -1511,6 +1615,10 @@ namespace RT64 {
+@@ -1511,6 +1696,10 @@ namespace RT64 {
              std::vector<uint8_t> mipCacheBytes;
              std::vector<std::unique_ptr<RenderBuffer>> uploadBuffers;
              std::set<uint32_t> knownHashVersions;
@@ -503,7 +591,7 @@ index 0848f3e..3bfe188 100644
              for (int32_t i = int32_t(fileSystems.size()) - 1; i >= 0; i--) {
                  if (fileSystems[i]->load(ReplacementDatabaseFilename, databaseBytes)) {
                      try {
-@@ -1563,6 +1671,10 @@ namespace RT64 {
+@@ -1563,6 +1752,10 @@ namespace RT64 {
          textureMap.replacementMap.fileSystemHashVersions = std::move(fileSystemHashVersions);
          textureMap.replacementMap.fileSystemStreamSets = std::move(fileSystemStreamSets);
          textureMap.replacementMap.fileSystemStreamResolvedPaths.resize(fileSystemCount);

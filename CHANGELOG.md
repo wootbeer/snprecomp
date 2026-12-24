@@ -3,6 +3,12 @@
 ## [Unreleased]
 
 ### Fixed
+- RT64 texture packs (`.rtz`) load: they could be installed from the Mods tab,
+  but were then skipped and never listed. They can be turned on and off and
+  reordered while the game runs, and win over Rice packs.
+- Rice texture packs: a texture split in two files (`_rgb.png` and its
+  transparency, `_a.png`) is loaded as one picture. Either file alone could be
+  used before. A whole picture (`_all`, `_ciByRGBA`) is used first.
 - Windows: with DS4Windows running (and HidHide not hiding the real
   controller), a PS4 or PS5 controller could close the game on launch. While
   DS4Windows runs, SDL's own PlayStation drivers are now off and the controller
