@@ -1,0 +1,23 @@
+--- a/src/gui/rt64_file_dialog.cpp
++++ b/src/gui/rt64_file_dialog.cpp
+@@ -13,12 +13,18 @@
+ 
+     std::atomic<bool> FileDialog::isOpen = false;
+ 
++    // Whether NFD_Init() worked. On Linux it fails without a D-Bus session, and NFD_Quit() then aborts.
++    static bool nfdStarted = false;
++
+     void FileDialog::initialize() {
+-        NFD_Init();
++        nfdStarted = (NFD_Init() == NFD_OKAY);
+     }
+ 
+     void FileDialog::finish() {
+-        NFD_Quit();
++        if (nfdStarted) {
++            NFD_Quit();
++            nfdStarted = false;
++        }
+     }
+ 
+     static std::vector<nfdnfilteritem_t> convertFilters(const std::vector<FileFilter> &filters) {

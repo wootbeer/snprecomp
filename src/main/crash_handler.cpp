@@ -90,8 +90,7 @@ namespace {
     // the whole 512 MB KSEG0 window is mapped, so a fault inside it can only
     // be that -- exit quietly instead of reporting a crash.
     // Also anything once quitting has started: the game's saves are already written, and a
-    // library failing to shut down (the Linux sandbox's software Vulkan aborted in D-Bus) isn't
-    // worth a crash report. If Restart was chosen, the game still starts again
+    // library failing to shut down isn't worth a crash report. If Restart was chosen, the game still starts again
     // (src/main/restart.cpp).
     bool is_shutdown_fault(bool has_access, uintptr_t access) {
         if (exited.load()) {

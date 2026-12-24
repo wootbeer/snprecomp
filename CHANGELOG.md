@@ -2,7 +2,14 @@
 
 ## [Unreleased]
 
+### Security
+- Installing a mod from a .zip can no longer write files outside the mods
+  folder. A .zip made for it could put a file anywhere the player can write.
+  Only install mods from people you trust: a mod can still run code.
+
 ### Fixed
+- Mods inside a folder in a .zip install; they failed before.
+- Linux: quitting crashed on systems without a D-Bus session.
 - RT64 texture packs (`.rtz`) load: they could be installed from the Mods tab,
   but were then skipped and never listed. They can be turned on and off and
   reordered while the game runs, and win over Rice packs.

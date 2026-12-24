@@ -861,3 +861,19 @@ Tested headless with made-up packs of flat colours on the title screen, with the
 keys read by a gdb breakpoint on `RT64::TextureCache::queueGPUUploadTMEM`, old and new build on the
 same files: listed, replaced, off and on and reordered in game, over a Rice pack's same textures,
 whole before split, transparency on PUSH START. Not tested: Install Mods' file picker, Android.
+
+## Round 16: mod installer stays in the mods folder; quitting without D-Bus
+
+**Mod installer.** `start_package_mod_installation` (recompui's ui_mod_installer.cpp) joined a zip
+entry's whole name to the mods folder. Confirmed with a test zip: "../../x.so" was written two
+folders up, and an absolute name exactly where it said. lib-patches/RecompFrontend/0024 (after
+millianhero's 0033) uses only the name after the last "/", "\" or ":", skips empty names and
+macOS's "._" files, and refuses a second entry with the same name (upper and lower case count as
+the same, as on Windows). Mods in a folder in the zip, which failed before, now install. Tested
+with a harness around the real source: the bad zip, a normal one (mod, library, .rtz with a
+Japanese name), one with folders, one with duplicates, and installing the same zip again.
+
+**Quitting.** Round 12 blamed lavapipe for the abort in libdbus on every quit here. It was RT64:
+`FileDialog::finish()` called `NFD_Quit()` even when `NFD_Init()` had failed, as it does without a
+D-Bus session. lib-patches/rt64/0029 (after millianhero's 0034) only quits it if it started. In gdb:
+aborted before, exits normally now, and with a session bus `NFD_Quit()` is still called.

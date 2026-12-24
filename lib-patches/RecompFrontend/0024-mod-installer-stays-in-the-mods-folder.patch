@@ -1,0 +1,73 @@
+--- a/recompui/src/composites/ui_mod_installer.cpp
++++ b/recompui/src/composites/ui_mod_installer.cpp
+@@ -1,5 +1,10 @@
+ #include "ui_mod_installer.h"
+ 
++#include <algorithm>
++#include <cctype>
++#include <string_view>
++#include <unordered_set>
++
+ #include "librecomp/mods.hpp"
+ 
+ namespace recompui {
+@@ -99,6 +104,14 @@
+         result.pending_installations.emplace_back(installation);
+     }
+ 
++    // A file's name for telling whether two are the same: Windows ignores upper and lower case.
++    static std::string file_key(const std::filesystem::path &path) {
++        const std::u8string name = path.filename().u8string();
++        std::string key(name.begin(), name.end());
++        std::transform(key.begin(), key.end(), key.begin(), [](unsigned char c) { return char(std::tolower(c)); });
++        return key;
++    }
++
+     void start_package_mod_installation(const std::filesystem::path &path, recomp::mods::ZipModFileHandle &file_handle, std::function<void(std::filesystem::path, size_t, size_t)> progress_callback, ModInstaller::Result &result) {
+         std::error_code ec;
+         char filename[1024];
+@@ -108,14 +121,42 @@
+         std::list<std::filesystem::path> dynamic_lib_files;
+         std::list<ModInstaller::Installation>::iterator first_nrm_iterator = result.pending_installations.end();
+         bool found_mod = false;
++
++        // The files this installation already writes, all in the mods folder.
++        std::unordered_set<std::string> file_keys;
++        for (const ModInstaller::Installation &installation : result.pending_installations) {
++            file_keys.emplace(file_key(installation.mod_file));
++            for (const std::filesystem::path &file : installation.additional_files) {
++                file_keys.emplace(file_key(file));
++            }
++        }
++
+         for (mz_uint i = 0; i < num_files; i++) {
+             mz_uint filename_length = mz_zip_reader_get_filename(zip_archive, i, filename, sizeof(filename));
+             if (filename_length == 0) {
+                 continue;
+             }
+ 
+-            std::filesystem::path target_path = mods_directory / std::u8string_view((const char8_t *)(filename));
+-            if ((target_path.extension() == ".rtz") || (target_path.extension() == ".nrm")) {
++            // Only the name is used, never the folders before it: "../../x.dll" or "C:/x.dll" would be written
++            // outside the mods folder. This also installs mods that are in a folder in the zip.
++            const std::string_view entry_path(filename);
++            const std::string_view entry_name = entry_path.substr(entry_path.find_last_of("/\\:") + 1);
++            if (entry_name.empty() || entry_name.starts_with("._")) {
++                continue; // A folder, or macOS's extra data about a file.
++            }
++
++            std::filesystem::path target_path = mods_directory / std::u8string_view((const char8_t *)(entry_name.data()), entry_name.size());
++            const bool is_mod_file = (target_path.extension() == ".rtz") || (target_path.extension() == ".nrm");
++            if (!is_mod_file && !is_dynamic_lib(target_path)) {
++                continue;
++            }
++
++            if (!file_keys.emplace(file_key(target_path)).second) {
++                result.error_messages.emplace_back(std::string(entry_name) + " is there more than once: only the first one is installed.");
++                continue;
++            }
++
++            if (is_mod_file) {
+                 found_mod = true;
+                 ModInstaller::Installation installation;
+                 std::filesystem::path target_write_path = target_path.u8string() + NewExtension;
